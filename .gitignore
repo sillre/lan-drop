@@ -1,0 +1,21 @@
+# Runtime data & uploads
+data/
+uploads/
+messages.json
+*.token
+.env
+
+# Backups & temp files
+*.bak
+*.bak-*
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db

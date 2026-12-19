@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>局域网快传 · LAN Drop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23f2f0ea'/><text x='16' y='23' font-size='21' font-weight='700' font-family='Arial' text-anchor='middle' fill='%23a8701f'>L</text></svg>">
+<style>
+  :root{
+    --bg:#0d1116; --surface:#141a21; --surface-2:#192129; --line:#262f39;
+    --fg:#eae7e0; --muted:#8e99a6; --faint:#7b8793;
+    --accent:#e2b166; --ok:#71c49f; --bad:#e07a72;
+    --sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Segoe UI",sans-serif;
+    --display:"Bahnschrift","DIN Alternate","Segoe UI Semibold","Segoe UI",var(--sans);
+    --mono:"Cascadia Mono","JetBrains Mono",Consolas,"SFMono-Regular",monospace;
+    --ease:cubic-bezier(.16,1,.3,1);
+  }
+  html[data-theme="light"]{
+    --bg:#f2f0ea; --surface:#fbfaf7; --surface-2:#ffffff; --line:#dcd8ce;
+    --fg:#1b2027; --muted:#5f6a75; --faint:#6c747c;
+    --accent:#a8701f; --ok:#2b805d; --bad:#bb4b42;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg); font-family:var(--sans);
+    font-size:15px; line-height:1.55; min-height:100vh;
+    -webkit-font-smoothing:antialiased; caret-color:var(--accent);
+    transition:background .35s var(--ease), color .35s var(--ease);
+  }
+  ::selection{background:var(--accent); color:var(--bg)}
+  .wrap{max-width:980px; margin:0 auto; padding:0 clamp(14px,3.5vw,40px) 64px}
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    min-height:60px; padding:10px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:10px; min-width:0}
+  .brand a{text-decoration:none; color:inherit; font-family:var(--display); font-weight:700; letter-spacing:.08em; font-size:15px}
+  .brand a span{color:var(--accent); padding:0 2px}
+  .sub-tag{font-size:12px; color:var(--muted); border-left:1px solid var(--line); padding-left:10px; white-space:nowrap}
+  .top-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .pill{
+    display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted);
+    background:var(--surface); border:1px solid var(--line); border-radius:999px;
+    padding:4px 10px; white-space:nowrap;
+  }
+  .pill i{width:7px; height:7px; border-radius:50%; background:var(--muted); display:inline-block}
+  .pill.live i{background:var(--ok); box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+  .pill.off i{background:var(--bad)}
+  .btn{
+    appearance:none; background:var(--surface); color:var(--fg); border:1px solid var(--line);
+    border-radius:8px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; text-decoration:none; white-space:nowrap;
+    transition:border-color .18s, background .18s, color .18s;
+  }
+  .btn:hover{border-color:var(--accent); background:var(--surface-2)}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.danger{color:var(--bad)}
+  .btn.danger:hover{border-color:var(--bad)}
+  .btn.sm{padding:4px 9px; font-size:12px; border-radius:6px}
+  .btn.active{border-color:var(--accent); color:var(--accent); font-weight:600}
+
+  .composer{
+    margin:20px 0 18px; background:var(--surface); border:1px solid var(--line);
+    border-radius:14px; padding:14px; position:relative;
+  }
+  .composer textarea{
+    width:100%; min-height:92px; max-height:320px; resize:vertical;
+    border:1px solid var(--line); border-radius:10px; padding:11px 13px;
+    background:var(--surface-2); color:var(--fg); font:inherit; font-size:14px; line-height:1.55;
+    outline:none;
+  }
+  .composer textarea:focus{border-color:var(--accent)}
+  .composer-foot{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    margin-top:10px; flex-wrap:wrap;
+  }
+  .composer-left{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .hint{font-size:12px; color:var(--faint)}
+
+  .progress-wrap{
+    display:none; margin-top:10px; background:var(--surface-2); border:1px solid var(--line);
+    border-radius:8px; padding:8px 10px; font-size:12px; color:var(--muted);
+  }
+  .progress-wrap.show{display:block}
+  .pbar{height:4px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:6px}
+  .pbar i{display:block; height:100%; width:0; background:var(--accent); transition:width .12s}
+
+  .filterbar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    margin:14px 0 12px; flex-wrap:wrap;
+  }
+  .tabs{display:flex; gap:6px; flex-wrap:wrap}
+  .search-wrap{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .search{
+    background:var(--surface); border:1px solid var(--line); border-radius:8px;
+    padding:5px 10px; font:inherit; font-size:13px; color:var(--fg); width:170px; outline:none;
+  }
+  .search:focus{border-color:var(--accent)}
+
+  .feed{display:flex; flex-direction:column; gap:12px}
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:12px;
+    padding:14px 15px; transition:border-color .2s;
+  }
+  .card.pinned{border-color:color-mix(in srgb,var(--accent) 65%,var(--line))}
+  .card.fresh{animation:pop .35s var(--ease)}
+  @keyframes pop{from{opacity:.2; transform:translateY(-6px)} to{opacity:1; transform:none}}
+  .card-head{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    margin-bottom:8px; flex-wrap:wrap;
+  }
+  .meta{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); flex-wrap:wrap}
+  .badge{
+    font-size:11px; font-weight:600; letter-spacing:.04em; padding:1px 7px; border-radius:999px;
+    border:1px solid var(--line); color:var(--fg); background:var(--surface-2);
+  }
+  .badge.pin{color:var(--accent); border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+  .card-actions{display:flex; gap:6px; flex-wrap:wrap}
+  .msg-text{
+    margin:0; white-space:pre-wrap; word-break:break-word; font-family:var(--mono);
+    font-size:13.5px; line-height:1.6; background:var(--surface-2); border:1px solid var(--line);
+    border-radius:8px; padding:10px 12px; max-height:420px; overflow:auto;
+  }
+  .img-box{
+    background:var(--surface-2); border:1px solid var(--line); border-radius:8px;
+    padding:8px; display:inline-block; max-width:100%;
+  }
+  .img-box img{
+    display:block; max-width:100%; max-height:420px; border-radius:6px; cursor:zoom-in;
+  }
+  .video-box video{
+    display:block; max-width:100%; max-height:420px; border-radius:8px; border:1px solid var(--line);
+    background:#000;
+  }
+  .file-box{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:12px 14px;
+  }
+  .file-name{font-weight:600; word-break:break-all; font-size:14px}
+  .file-sub{font-size:12px; color:var(--muted); font-family:var(--mono); margin-top:2px}
+
+  .empty{
+    text-align:center; color:var(--muted); padding:44px 16px; font-size:14px;
+    background:var(--surface); border:1px dashed var(--line); border-radius:12px; line-height:1.8;
+  }
+
+  .drop-overlay{
+    position:fixed; inset:0; background:color-mix(in srgb,var(--accent) 18%,rgba(13,17,22,.72));
+    border:3px dashed var(--accent); display:none; align-items:center; justify-content:center;
+    z-index:100; color:#fff; font-size:20px; font-weight:700; pointer-events:none;
+    backdrop-filter:blur(2px);
+  }
+  .drop-overlay.show{display:flex}
+
+  .lightbox{
+    position:fixed; inset:0; background:rgba(0,0,0,.86); display:none;
+    align-items:center; justify-content:center; z-index:200; padding:18px; cursor:zoom-out;
+  }
+  .lightbox.show{display:flex}
+  .lightbox img{max-width:96vw; max-height:94vh; border-radius:8px}
+
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(10px);
+    background:var(--fg); color:var(--bg); padding:8px 16px; border-radius:999px;
+    font-size:13px; font-weight:500; opacity:0; pointer-events:none;
+    transition:opacity .18s, transform .18s; z-index:300;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  footer{
+    margin-top:34px; padding-top:16px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  }
+</style>
+</head>
+<body>
+<div class="drop-overlay" id="dropOverlay">松开立即发送到局域网全部设备</div>
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt="大图预览"></div>
+<div class="toast" id="toast"></div>
+
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" title="刷新局域网快传">局域网快传<span>·</span>LAN Drop</a>
+      <span class="sub-tag">全设备实时同步</span>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="connPill"><i></i><span id="connText">连接中</span> · <span id="onlineCount">1</span> 在线</span>
+      <button class="btn sm" id="btnSender" title="点击修改本机昵称">设备：<span id="senderName">...</span></button>
+      <button class="btn sm" id="themeBtn">夜间</button>
+    </div>
+  </header>
+
+  <section class="composer">
+    <textarea id="textInput" placeholder="输入文本 / 链接 / 代码后按 Ctrl+Enter 发送；也可直接 Ctrl+V 粘贴截图，或把图片/视频/文件拖到页面任意位置..."></textarea>
+    <div class="composer-foot">
+      <div class="composer-left">
+        <button class="btn" id="btnPickImage">传图片</button>
+        <button class="btn" id="btnPickFile">传文件</button>
+        <span class="hint">单文件上限 500 MB · 支持多选/拖拽/Ctrl+V 贴图</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn primary" id="btnSendText">发送文本</button>
+      </div>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div id="progressText">上传中...</div>
+      <div class="pbar"><i id="progressBar"></i></div>
+    </div>
+    <input type="file" id="inputImage" accept="image/*,video/*" multiple hidden>
+    <input type="file" id="inputFile" multiple hidden>
+  </section>
+
+  <section class="filterbar">
+    <div class="tabs" id="tabs">
+      <button class="btn sm active" data-filter="all">全部</button>
+      <button class="btn sm" data-filter="text">文本</button>
+      <button class="btn sm" data-filter="image">图片</button>
+      <button class="btn sm" data-filter="video">视频</button>
+      <button class="btn sm" data-filter="file">文件</button>
+    </div>
+    <div class="search-wrap">
+      <input class="search" id="searchInput" placeholder="搜索文本/文件名/设备...">
+      <button class="btn sm" id="btnRefresh">刷新</button>
+      <button class="btn sm danger" id="btnClear">清空非置顶</button>
+    </div>
+  </section>
+
+  <main class="feed" id="feed"></main>
+
+  <footer>
+    <span>局域网地址：<span id="lanAddr">当前页面地址</span> · 所有打开本页的设备实时收到</span>
+    <span>数据保存在服务端本地 data 目录 · 仅限局域网内使用</span>
+  </footer>
+</div>
+
+<script>
+const state = {
+  messages: [],
+  filter: "all",
+  search: "",
+  sender: "",
+  freshIds: new Set(),
+};
+
+const $ = (id) => document.getElementById(id);
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function fmtSize(n) {
+  if (!n && n !== 0) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " MB";
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+}
+
+function copyText(text) {
+  // Fallback works reliably on plain HTTP LAN origins (192.168.x.x)
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    return ok;
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(
+      () => toast("已复制到剪贴板"),
+      () => toast(fallback() ? "已复制到剪贴板" : "复制失败，请手动选中")
+    );
+  } else {
+    toast(fallback() ? "已复制到剪贴板" : "复制失败，请手动选中");
+  }
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("themeBtn").textContent = t === "dark" ? "日间" : "夜间";
+}
+(() => {
+  let initT = "light";
+  try {
+    const saved = localStorage.getItem("lan-drop-theme");
+    if (saved === "light" || saved === "dark") initT = saved;
+  } catch {}
+  setTheme(initT);
+  const lanAddr = $("lanAddr");
+  if (lanAddr) lanAddr.textContent = location.origin;
+  $("themeBtn").onclick = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try { localStorage.setItem("lan-drop-theme", next); } catch {}
+  };
+})();
+
+function kindLabel(kind) {
+  if (kind === "text") return "文本";
+  if (kind === "image") return "图片";
+  if (kind === "video") return "视频";
+  return "文件";
+}
+
+function render() {
+  const feed = $("feed");
+  feed.innerHTML = "";
+  const q = state.search.trim().toLowerCase();
+
+  let list = state.messages.filter((m) => {
+    if (state.filter !== "all" && m.kind !== state.filter) return false;
+    if (!q) return true;
+    const hay = [m.text, m.filename, m.sender, m.ip].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+
+  // Pinned first, then newest first
+  list.sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    return (b.ts || 0) - (a.ts || 0);
+  });
+
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = q || state.filter !== "all"
+      ? "没有符合条件的记录。"
+      : "还没有内容。发一段文字、贴一张截图（Ctrl+V），或拖入文件，局域网内所有打开本页的设备都会实时收到。";
+    feed.appendChild(empty);
+    return;
+  }
+
+  for (const m of list) {
+    const card = document.createElement("article");
+    card.className = "card" + (m.pinned ? " pinned" : "") + (state.freshIds.has(m.id) ? " fresh" : "");
+
+    const head = document.createElement("div");
+    head.className = "card-head";
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = kindLabel(m.kind);
+    meta.appendChild(badge);
+    if (m.pinned) {
+      const p = document.createElement("span");
+      p.className = "badge pin";
+      p.textContent = "已置顶";
+      meta.appendChild(p);
+    }
+    const who = document.createElement("span");
+    who.textContent = `${m.sender || "未知设备"} · ${m.ts_str || ""}`;
+    meta.appendChild(who);
+
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+    if (m.kind === "text") {
+      const bCopy = document.createElement("button");
+      bCopy.className = "btn sm";
+      bCopy.textContent = "复制";
+      bCopy.onclick = () => copyText(m.text || "");
+      actions.appendChild(bCopy);
+    } else {
+      const aDl = document.createElement("a");
+      aDl.className = "btn sm";
+      aDl.href = `/api/file/${encodeURIComponent(m.id)}`;
+      aDl.textContent = "下载";
+      actions.appendChild(aDl);
+    }
+
+    const bPin = document.createElement("button");
+    bPin.className = "btn sm";
+    bPin.textContent = m.pinned ? "取消置顶" : "置顶";
+    bPin.onclick = () => togglePin(m.id);
+    actions.appendChild(bPin);
+
+    const bDel = document.createElement("button");
+    bDel.className = "btn sm danger";
+    bDel.textContent = "删除";
+    bDel.onclick = () => deleteMsg(m.id);
+    actions.appendChild(bDel);
+
+    head.appendChild(meta);
+    head.appendChild(actions);
+    card.appendChild(head);
+
+    if (m.kind === "text") {
+      const pre = document.createElement("pre");
+      pre.className = "msg-text";
+      pre.textContent = m.text || "";
+      card.appendChild(pre);
+    } else if (m.kind === "image") {
+      const wrap = document.createElement("div");
+      wrap.className = "img-box";
+      const img = document.createElement("img");
+      img.src = `/api/file/${encodeURIComponent(m.id)}/preview`;
+      img.alt = m.filename || "图片";
+      img.loading = "lazy";
+      img.onclick = () => {
+        $("lightboxImg").src = img.src;
+        $("lightbox").classList.add("show");
+      };
+      wrap.appendChild(img);
+      card.appendChild(wrap);
+      const sub = document.createElement("div");
+      sub.className = "file-sub";
+      sub.textContent = `${m.filename || "图片"} · ${fmtSize(m.size)}`;
+      card.appendChild(sub);
+    } else if (m.kind === "video") {
+      const wrap = document.createElement("div");
+      wrap.className = "video-box";
+      const vid = document.createElement("video");
+      vid.src = `/api/file/${encodeURIComponent(m.id)}/preview`;
+      vid.controls = true;
+      vid.preload = "metadata";
+      wrap.appendChild(vid);
+      card.appendChild(wrap);
+      const sub = document.createElement("div");
+      sub.className = "file-sub";
+      sub.textContent = `${m.filename || "视频"} · ${fmtSize(m.size)}`;
+      card.appendChild(sub);
+    } else {
+      const box = document.createElement("div");
+      box.className = "file-box";
+      const info = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "file-name";
+      name.textContent = m.filename || "未命名文件";
+      const sub = document.createElement("div");
+      sub.className = "file-sub";
+      sub.textContent = fmtSize(m.size);
+      info.appendChild(name);
+      info.appendChild(sub);
+      const dl = document.createElement("a");
+      dl.className = "btn primary sm";
+      dl.href = `/api/file/${encodeURIComponent(m.id)}`;
+      dl.textContent = "下载文件";
+      box.appendChild(info);
+      box.appendChild(dl);
+      card.appendChild(box);
+    }
+
+    feed.appendChild(card);
+  }
+  state.freshIds.clear();
+}
+
+function upsertMessage(entry, markFresh = false) {
+  const idx = state.messages.findIndex((x) => x.id === entry.id);
+  if (idx >= 0) state.messages[idx] = entry;
+  else {
+    state.messages.push(entry);
+    if (markFresh) state.freshIds.add(entry.id);
+  }
+  render();
+}
+
+async function fetchMessages() {
+  try {
+    const r = await fetch("/api/messages?_=" + Date.now(), { cache: "no-store" });
+    const d = await r.json();
+    state.messages = d.messages || [];
+    $("onlineCount").textContent = String(d.online || 1);
+    if (!state.sender) {
+      let saved = "";
+      try { saved = localStorage.getItem("landrop-sender") || ""; } catch {}
+      state.sender = saved || d.default_sender || "局域网设备";
+      $("senderName").textContent = state.sender;
+    }
+    render();
+  } catch (err) {
+    toast("加载失败：" + err.message);
+  }
+}
+
+async function sendText() {
+  const text = $("textInput").value;
+  if (!text.trim()) {
+    toast("请先输入内容");
+    return;
+  }
+  $("btnSendText").disabled = true;
+  try {
+    const r = await fetch("/api/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, sender: state.sender }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "发送失败");
+    $("textInput").value = "";
+    upsertMessage(d.entry, true);
+    toast("已广播到全部设备");
+  } catch (err) {
+    toast("发送失败：" + err.message);
+  } finally {
+    $("btnSendText").disabled = false;
+  }
+}
+
+function uploadSingle(file, idx, total) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const fallbackName = file.name || `paste_${Date.now()}.png`;
+    xhr.open("POST", `/api/upload?name=${encodeURIComponent(fallbackName)}`);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("X-Sender", encodeURIComponent(state.sender || "局域网设备"));
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        $("progressWrap").classList.add("show");
+        $("progressText").textContent = `正在发送 (${idx + 1}/${total})：${fallbackName} · ${pct}%`;
+        $("progressBar").style.width = pct + "%";
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const d = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300) resolve(d.entry);
+        else reject(new Error(d.error || `上传失败 (${xhr.status})`));
+      } catch {
+        reject(new Error(`上传失败 (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("网络错误"));
+    xhr.send(file);
+  });
+}
+
+async function uploadFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let ok = 0;
+  for (let i = 0; i < list.length; i++) {
+    try {
+      const entry = await uploadSingle(list[i], i, list.length);
+      upsertMessage(entry, true);
+      ok++;
+    } catch (err) {
+      toast(`${list[i].name || "文件"}：${err.message}`);
+    }
+  }
+  setTimeout(() => {
+    $("progressWrap").classList.remove("show");
+    $("progressBar").style.width = "0%";
+  }, 500);
+  if (ok > 0) toast(`已发送 ${ok} 个文件到全部设备`);
+}
+
+async function togglePin(id) {
+  try {
+    const r = await fetch("/api/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "操作失败");
+    upsertMessage(d.entry, false);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function deleteMsg(id) {
+  if (!confirm("确定删除这条记录（含上传文件）吗？")) return;
+  try {
+    const r = await fetch("/api/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (!r.ok) throw new Error("删除失败");
+    state.messages = state.messages.filter((m) => m.id !== id);
+    render();
+    toast("已删除");
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function clearUnpinned() {
+  if (!confirm("确定清空所有未置顶的文本和文件吗？")) return;
+  try {
+    const r = await fetch("/api/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keep_pinned: true }),
+    });
+    if (!r.ok) throw new Error("清空失败");
+    await fetchMessages();
+    toast("已清空非置顶内容");
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function connectSSE() {
+  const pill = $("connPill");
+  const text = $("connText");
+  let es;
+  try {
+    es = new EventSource("/api/events");
+  } catch {
+    pill.className = "pill off";
+    text.textContent = "轮询模式";
+    setInterval(fetchMessages, 3000);
+    return;
+  }
+  es.onopen = () => {
+    pill.className = "pill live";
+    text.textContent = "实时同步";
+  };
+  es.onerror = () => {
+    pill.className = "pill off";
+    text.textContent = "重连中";
+  };
+  es.addEventListener("online", (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      $("onlineCount").textContent = String(d.online || 1);
+    } catch {}
+  });
+  es.addEventListener("new", (e) => {
+    try {
+      const entry = JSON.parse(e.data);
+      upsertMessage(entry, true);
+    } catch {}
+  });
+  es.addEventListener("update", (e) => {
+    try {
+      const entry = JSON.parse(e.data);
+      upsertMessage(entry, false);
+    } catch {}
+  });
+  es.addEventListener("delete", (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      state.messages = state.messages.filter((m) => m.id !== d.id);
+      render();
+    } catch {}
+  });
+  es.addEventListener("reload", () => fetchMessages());
+}
+
+// UI wiring
+$("btnSendText").onclick = sendText;
+$("textInput").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    sendText();
+  }
+});
+$("btnPickImage").onclick = () => $("inputImage").click();
+$("btnPickFile").onclick = () => $("inputFile").click();
+$("inputImage").onchange = (e) => { uploadFiles(e.target.files); e.target.value = ""; };
+$("inputFile").onchange = (e) => { uploadFiles(e.target.files); e.target.value = ""; };
+$("btnRefresh").onclick = fetchMessages;
+$("btnClear").onclick = clearUnpinned;
+$("btnSender").onclick = () => {
+  const next = prompt("设置本机在消息列表中显示的名称：", state.sender);
+  if (!next || !next.trim()) return;
+  state.sender = next.trim().slice(0, 40);
+  $("senderName").textContent = state.sender;
+  try { localStorage.setItem("landrop-sender", state.sender); } catch {}
+};
+$("lightbox").onclick = () => $("lightbox").classList.remove("show");
+
+$("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-filter]");
+  if (!btn) return;
+  state.filter = btn.dataset.filter;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+  render();
+});
+$("searchInput").addEventListener("input", (e) => {
+  state.search = e.target.value;
+  render();
+});
+
+// Paste image / file anywhere
+window.addEventListener("paste", (e) => {
+  const items = Array.from(e.clipboardData?.items || []);
+  const files = [];
+  for (const it of items) {
+    if (it.kind === "file") {
+      const f = it.getAsFile();
+      if (f) {
+        if (!f.name || f.name === "image.png") {
+          const ext = (f.type && f.type.split("/")[1]) || "png";
+          const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+          files.push(new File([f], `screenshot_${ts}.${ext}`, { type: f.type || "image/png" }));
+        } else {
+          files.push(f);
+        }
+      }
+    }
+  }
+  if (files.length) {
+    e.preventDefault();
+    uploadFiles(files);
+  }
+});
+
+// Drag & drop anywhere on window
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => {
+  e.preventDefault();
+  dragDepth++;
+  $("dropOverlay").classList.add("show");
+});
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) $("dropOverlay").classList.remove("show");
+});
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $("dropOverlay").classList.remove("show");
+  if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files);
+});
+
+fetchMessages().then(connectSSE);
+</script>
+</body>
+</html>
